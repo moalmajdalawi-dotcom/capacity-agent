@@ -1,6 +1,8 @@
-from agent import find_problem
+from agent import find_bad_page, find_problem
 from evaluate import check
-from privacy import hide_personal_info 
+from privacy import hide_personal_info
+from search import keep_good
+
 NOTE = "She is unsure about her debts. Her son helps with banking."
 
 
@@ -35,3 +37,23 @@ def test_made_up_quote_is_rejected():
 def test_phone_is_hidden():
     for phone in ["905-555-0142", "(905) 555-0142", "9055550142"]:
         assert "[PHONE]" in hide_personal_info("Call " + phone + ".")
+
+
+# A client's name should never get through
+def test_name_is_hidden():
+    result = hide_personal_info("Mary Smith called. Mary was upset.", ["Mary Smith", "Mary"])
+    assert "Mary" not in result
+
+
+# The agent may only cite pages it really looked up
+def test_made_up_page_is_rejected():
+    guidelines = [{"page": 99, "advice": "Ask about bills."}]
+    assert "ERROR" in find_bad_page(guidelines, {19, 40})
+    assert find_bad_page(guidelines, {99}) is None
+
+
+# YOUR TURN: write test_weak_results_are_dropped here
+# Weak matches like "best pizza in Oshawa" should be dropped
+def test_weak_results_are_dropped():
+    results = [{"page": 43, "score": 0.45}, {"page": 19, "score": 0.65}]
+    assert keep_good(results) == [{"page": 19, "score": 0.65}]

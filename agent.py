@@ -2,7 +2,10 @@ import json
 import sys
 
 import anthropic
+
 from privacy import hide_personal_info
+from search import search_guidelines
+
 client = anthropic.Anthropic()  # reads your key from ANTHROPIC_API_KEY
 MODEL = "claude-haiku-5-5"
 
@@ -19,12 +22,37 @@ def find_problem(note, findings):
     return None
 
 
+# Every page the agent cites must be one it really looked up
+def find_bad_page(guidelines, pages_seen):
+    for item in guidelines:
+        if not isinstance(item, dict) or "page" not in item or "advice" not in item:
+            return "ERROR: guidelines must be a list of objects, each with a page and advice."
+        if item["page"] not in pages_seen:
+            return "ERROR: you never looked up page " + str(item["page"])
+    return None
+
+
 # 2. MENU: describes the tools so Claude knows what it can ask for
+# The assessor is busy, so never allow more than 5 questions
+def find_too_many(missing_info):
+    if len(missing_info) > 5:
+        return "ERROR: give at most 5 questions, you gave " + str(len(missing_info))
+    return None
 tools = [
     {
         "name": "read_case",
         "description": "Read the interview note for this case.",
         "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "search_guidelines",
+        "description": "Search Ontario's official guidelines for conducting capacity assessments. "
+        "Returns the closest passages with their page numbers.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"question": {"type": "string"}},
+            "required": ["question"],
+        },
     },
     {
         "name": "save_report",
@@ -44,8 +72,21 @@ tools = [
                     },
                 },
                 "missing_info": {"type": "array", "items": {"type": "string"}},
+                "guidelines": {
+                    "type": "array",
+                    "description": "Advice from the guidelines that fits this case. "
+                    "Only cite pages returned by search_guidelines.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "page": {"type": "integer"},
+                            "advice": {"type": "string"},
+                        },
+                        "required": ["page", "advice"],
+                    },
+                },
             },
-            "required": ["findings", "missing_info"],
+            "required": ["findings", "missing_info", "guidelines"],
         },
     },
 ]
@@ -57,7 +98,10 @@ Read the case, then save a report with:
 - missing_info: only the 5 most important questions the assessor still needs to ask, each one short
 Put the finding with the most serious money or safety risk first.
 Report only what the note says. Do not guess the reasons behind it.
-Never say whether the client has or lacks capacity. The assessor decides that."""
+Never say whether the client has or lacks capacity. The assessor decides that.
+Never show results about unrelated topics just say there is no enough info about it.
+Search the guidelines about the main concerns.
+Put the useful advice in the report with the page number."""
 
 
 # 4. AGENT: runs the loop on one case and returns the report (None if it never saved one)
@@ -66,10 +110,11 @@ def run_agent(case_file, names=()):
         note = hide_personal_info(file.read(), names)
 
     report = None
+    pages_seen = set()
     messages = [{"role": "user", "content": "Please prepare the report for this case."}]
     
 
-    for step in range(8):
+    for step in range(12):
         response = client.messages.create(
             model=MODEL, max_tokens=4000, system=RULES, tools=tools, messages=messages
         )
@@ -83,13 +128,19 @@ def run_agent(case_file, names=()):
             if block.type == "tool_use":
                 if block.name == "read_case":
                     output = note
+                elif block.name == "search_guidelines":
+                    found = search_guidelines(block.input.get("question", ""))
+                    pages_seen.update(result["page"] for result in found)
+                    output = json.dumps(found) if found else "Nothing relevant found."
                 else:
                     findings = block.input.get("findings", [])
-                    output = find_problem(note, findings)
+                    guidelines = block.input.get("guidelines", [])
+                    output = find_problem(note, findings) or find_bad_page(guidelines, pages_seen) or find_too_many(block.input.get("missing_info", []))
                     if output is None:
                         report = {
                             "findings": findings,
                             "missing_info": block.input.get("missing_info", []),
+                            "guidelines": guidelines,
                         }
                         output = "Report saved."
                 print("  ", block.name, "->", output[:70])
