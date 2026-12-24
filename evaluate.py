@@ -20,6 +20,15 @@ CASES = [
         "file": "case_04.txt",
         "must_quote": ["could not name her bank", "loan paper"],
         "speaker": "instruct",
+
+     },
+     {
+        "file": "case_05.txt",
+        "must_quote": ["answered every question", "the most educated person"],
+    
+     
+     
+        
     },
 ]
 
