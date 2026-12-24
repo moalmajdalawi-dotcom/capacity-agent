@@ -1,5 +1,4 @@
 from pypdf import PdfReader
-
 CHUNK_WORDS = 150
 OVERLAP = 30
 
