@@ -4,7 +4,7 @@ import anthropic
 client = anthropic.Anthropic()  # reads your key from ANTHROPIC_API_KEY
 MODEL = "claude-haiku-5-5"
 
-with open("case_01.txt", encoding="utf-8") as file:
+with open("case_02.txt", encoding="utf-8") as file:
     note = file.read()
 
 
@@ -15,6 +15,8 @@ def read_case():
 
 def save_report(findings, missing_info):
     for finding in findings:
+        if not isinstance(finding, dict) or "point" not in finding or "quote" not in finding:
+            return "ERROR: findings must be a list of objects, each with a point and a quote."
         if finding["quote"] not in note:
             return "ERROR: this quote is not in the note: " + finding["quote"]
 
@@ -22,7 +24,6 @@ def save_report(findings, missing_info):
     with open("report.json", "w", encoding="utf-8") as file:
         json.dump(report, file, indent=2)
     return "Report saved."
-
 
 # 2. MENU: describes the tools so Claude knows what it can ask for
 tools = [
@@ -60,6 +61,8 @@ RULES = """You help a capacity assessor organize interview notes about finances.
 Read the case, then save a report with:
 - findings: what the client understands or is unsure about, each with an exact quote
 - missing_info: only the 5 most important questions the assessor still needs to ask, each one short
+Put the finding with the most serious money or safety risk first.
+Report only what the note says. Do not guess the reasons behind it.
 Never say whether the client has or lacks capacity. The assessor decides that."""
 
 # 4. LOOP: Claude asks for a tool, we run it, we send the result back
