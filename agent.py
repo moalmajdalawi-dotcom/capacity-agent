@@ -32,12 +32,14 @@ def find_bad_page(guidelines, pages_seen):
     return None
 
 
-# 2. MENU: describes the tools so Claude knows what it can ask for
 # The assessor is busy, so never allow more than 5 questions
 def find_too_many(missing_info):
     if len(missing_info) > 5:
         return "ERROR: give at most 5 questions, you gave " + str(len(missing_info))
     return None
+
+
+# 2. MENU: describes the tools so Claude knows what it can ask for
 tools = [
     {
         "name": "read_case",
@@ -104,15 +106,12 @@ Search the guidelines about the main concerns.
 Put the useful advice in the report with the page number."""
 
 
-# 4. AGENT: runs the loop on one case and returns the report (None if it never saved one)
-def run_agent(case_file, names=()):
-    with open(case_file, encoding="utf-8") as file:
-        note = hide_personal_info(file.read(), names)
-
+# 4. AGENT: runs the loop on one note and returns the report (None if it never saved one)
+def run_agent_on_text(text, names=()):
+    note = hide_personal_info(text, names)
     report = None
     pages_seen = set()
     messages = [{"role": "user", "content": "Please prepare the report for this case."}]
-    
 
     for step in range(12):
         response = client.messages.create(
@@ -150,6 +149,12 @@ def run_agent(case_file, names=()):
         messages.append({"role": "user", "content": results})
 
     return report
+
+
+# Same thing, but reads the note from a file
+def run_agent(case_file, names=()):
+    with open(case_file, encoding="utf-8") as file:
+        return run_agent_on_text(file.read(), names)
 
 
 # 5. START: only runs when you type "py agent.py case_01.txt"

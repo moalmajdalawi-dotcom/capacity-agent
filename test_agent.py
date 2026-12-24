@@ -1,3 +1,4 @@
+import database
 from agent import find_bad_page, find_problem
 from evaluate import check
 from privacy import hide_personal_info
@@ -57,3 +58,12 @@ def test_made_up_page_is_rejected():
 def test_weak_results_are_dropped():
     results = [{"page": 43, "score": 0.45}, {"page": 19, "score": 0.65}]
     assert keep_good(results) == [{"page": 19, "score": 0.65}]
+
+# A saved report should come back the same, and the newest should be listed first
+def test_reports_are_saved(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_FILE", str(tmp_path / "test.db"))
+    first = database.save_report("note one", {"findings": []})
+    second = database.save_report("note two", {"findings": ["x"]})
+    assert database.get_report(second)["report"] == {"findings": ["x"]}
+    assert database.get_report(999) is None
+    assert [row["id"] for row in database.list_reports()] == [second, first]
