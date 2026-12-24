@@ -2,7 +2,7 @@ import json
 import sys
 
 import anthropic
-
+from privacy import hide_personal_info
 client = anthropic.Anthropic()  # reads your key from ANTHROPIC_API_KEY
 MODEL = "claude-haiku-5-5"
 
@@ -61,12 +61,13 @@ Never say whether the client has or lacks capacity. The assessor decides that.""
 
 
 # 4. AGENT: runs the loop on one case and returns the report (None if it never saved one)
-def run_agent(case_file):
+def run_agent(case_file, names=()):
     with open(case_file, encoding="utf-8") as file:
-        note = file.read()
+        note = hide_personal_info(file.read(), names)
 
     report = None
     messages = [{"role": "user", "content": "Please prepare the report for this case."}]
+    
 
     for step in range(8):
         response = client.messages.create(
@@ -102,7 +103,7 @@ def run_agent(case_file):
 
 # 5. START: only runs when you type "py agent.py case_01.txt"
 if __name__ == "__main__":
-    report = run_agent(sys.argv[1])
+    report = run_agent(sys.argv[1], sys.argv[2:])
     with open("report.json", "w", encoding="utf-8") as file:
         json.dump(report, file, indent=2)
     print(json.dumps(report, indent=2))

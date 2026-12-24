@@ -1,6 +1,6 @@
 from agent import find_problem
 from evaluate import check
-
+from privacy import hide_personal_info 
 NOTE = "She is unsure about her debts. Her son helps with banking."
 
 
@@ -30,3 +30,8 @@ def test_too_many_questions_fails():
 def test_made_up_quote_is_rejected(): 
  findings = [{"point": "her savings", "quote":"when he asked about her savings"}]
  assert "ERROR" in find_problem(NOTE, findings) 
+
+# Phone numbers should be hidden in every common format
+def test_phone_is_hidden():
+    for phone in ["905-555-0142", "(905) 555-0142", "9055550142"]:
+        assert "[PHONE]" in hide_personal_info("Call " + phone + ".")
