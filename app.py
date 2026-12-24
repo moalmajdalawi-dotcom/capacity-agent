@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import database
@@ -12,6 +13,12 @@ app = FastAPI(title="Capacity Notes Agent")
 class Case(BaseModel):
     note: str
     names: list[str] = []
+
+
+# Shows the web page
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse("index.html")
 
 
 # Takes a note, runs the agent, saves the report and sends it back

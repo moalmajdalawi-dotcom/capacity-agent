@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidenote</title>
+<style>
+/* Change the look here: every colour on the page comes from these */
+:root {
+  --deep: #0d0f10f7;      /* left side */
+  --deep-soft: hsl(180, 4%, 9%);
+  --mist: #e8f0ee;      /* right side */
+  --paper: #fdfefd;
+  --ink: #17363a;
+  --quiet: #4c6a6d;
+  --line: #c4d6d3;
+  --mark: #ffdf94;      /* highlighter */
+  --mark-strong: #ffc14d;
+  --alert: #9b3a2f;
+  --ui: "Segoe UI Variable Text", "Segoe UI", "Avenir Next", system-ui, sans-serif;
+  --note: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.55 var(--ui); color: var(--ink); background: var(--mist); }
+button, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--mark-strong); outline-offset: 3px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); min-height: 100vh; }
+
+/* Left: the note */
+.desk { background: var(--deep); color: #eef6f4; }
+.desk-inner { position: sticky; top: 0; max-height: 100vh; overflow: auto; padding: 36px clamp(20px, 4vw, 56px); }
+h1 { font-size: 30px; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; margin: 0; }
+.tagline { margin: 6px 0 28px; color: #c2dad7; max-width: 46ch; }
+.desk label { display: block; font-weight: 600; margin-bottom: 8px; }
+.hint { color: #c2dad7; font-size: 14px; margin: 6px 0 0; }
+.sheet { width: 100%; background: var(--paper); color: var(--ink); border: 0; border-radius: 3px; padding: 26px 28px;
+  font: 18px/1.75 var(--note); }
+textarea.sheet { min-height: 290px; resize: vertical; display: block; }
+textarea.sheet::placeholder { color: #6b8588; }
+.names { margin: 22px 0 26px; }
+.names input { width: 100%; background: transparent; border: 0; border-bottom: 2px solid #7fa9a8; padding: 8px 2px; color: #fff; }
+.names input::placeholder { color: #a3c2c0; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+.main-button { background: var(--mark); color: #2b2a16; border: 0; border-radius: 999px; padding: 13px 26px; font-weight: 650; cursor: pointer; }
+.main-button:hover { background: var(--mark-strong); }
+.main-button:disabled { opacity: .6; cursor: progress; }
+.plain { background: none; border: 0; padding: 6px 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.read-note { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 22px; }
+mark { background: linear-gradient(transparent 12%, var(--mark) 12% 90%, transparent 90%); color: inherit; padding: 0 2px; }
+mark.on { background: var(--mark-strong); }
+
+/* Right: the report */
+.report { padding: 40px clamp(20px, 4.5vw, 68px) 64px; }
+.report-inner { max-width: 680px; }
+h2 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 12px; }
+section + section, #result + section { margin-top: 42px; }
+#result[hidden] + section { margin-top: 0; }
+#working { margin-bottom: 42px; }
+.empty { color: var(--quiet); max-width: 52ch; margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+.finding { width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 16px 0; cursor: pointer; display: block; }
+.finding .point { display: block; font-weight: 600; }
+.finding .quote { display: inline; font: 17px/1.7 var(--note); background: linear-gradient(transparent 12%, var(--mark) 12% 90%, transparent 90%); }
+.finding .quote-line { display: block; margin-top: 6px; }
+.finding:hover .quote, .finding[aria-pressed="true"] .quote { background: var(--mark-strong); }
+.questions { list-style: decimal; padding-left: 24px; }
+.questions li { padding: 6px 0 6px 6px; }
+.questions li::marker { color: var(--quiet); font-weight: 600; }
+.guide { display: grid; grid-template-columns: 84px 1fr; gap: 18px; border-top: 1px solid var(--line); padding: 16px 0; }
+a { color: #0d5c63; text-underline-offset: 4px; font-weight: 600; }
+.source { color: var(--quiet); font-size: 14px; margin: 14px 0 0; }
+.past li { border-top: 1px solid var(--line); }
+.past button { width: 100%; background: none; border: 0; text-align: left; padding: 12px 0; cursor: pointer; display: flex; justify-content: space-between; gap: 16px; }
+.past button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.past time { color: var(--quiet); }
+.error { color: var(--alert); font-weight: 600; margin: 0 0 24px; }
+.working { display: flex; align-items: center; gap: 16px; margin: 0; }
+.breath { width: 18px; height: 18px; border-radius: 50%; background: var(--deep-soft); animation: breath 3.6s ease-in-out infinite; flex: none; }
+@keyframes breath { 50% { transform: scale(1.5); opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .breath { animation: none; } }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  .desk-inner { position: static; max-height: none; }
+  .guide { grid-template-columns: 1fr; gap: 4px; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="desk"><div class="desk-inner">
+    <h1>Sidenote</h1>
+    <p class="tagline">Turns interview notes into an organized report. It never decides capacity. That is up to you.</p>
+
+    <form id="form">
+      <label for="note">Interview note</label>
+      <textarea class="sheet" id="note" required placeholder="Paste a made-up note here"></textarea>
+      <div class="names">
+        <label for="names">Names to hide</label>
+        <input id="names" placeholder="Mary Smith, John Lee" autocomplete="off">
+        <p class="hint">Hidden before the note goes to the AI. This is a practice tool, so don't use real client notes.</p>
+      </div>
+      <div class="actions">
+        <button class="main-button" id="write">Write report</button>
+        <button class="plain" type="button" id="sample">Try a sample note</button>
+      </div>
+    </form>
+
+    <div id="reading" hidden>
+      <p class="sheet read-note" id="read-note"></p>
+      <button class="main-button" id="new">Start a new note</button>
+    </div>
+  </div></div>
+
+  <main class="report"><div class="report-inner">
+    <p class="error" id="error" role="alert" hidden></p>
+    <div id="working" role="status" hidden>
+      <p class="working"><span class="breath"></span>Reading the note and checking the guidelines. This can take a minute.</p>
+    </div>
+
+    <div id="result" hidden>
+      <section><h2>What the note shows</h2><ul id="findings"></ul></section>
+      <section><h2>What to ask next</h2><ol class="questions" id="questions"></ol></section>
+      <section><h2>What the guidelines say</h2><div id="guidelines"></div>
+        <p class="source">From Guidelines for Conducting Assessments of Capacity, Ontario Ministry of the Attorney General, May 2005. Page numbers are PDF pages.</p></section>
+    </div>
+
+    <section id="past-section"><h2>Past reports</h2>
+      <p class="empty" id="no-past">Nothing here yet. Paste a note and choose Write report to make your first one.</p>
+      <ul class="past" id="past"></ul></section>
+  </div></main>
+</div>
+
+<script>
+const PDF = "https://www.publications.gov.on.ca/store/20170501121/Free_Download_Files/023032.pdf";
+const SAMPLE = "Rosa Bennett is an 81-year-old retired baker. She knows her rent is 950 dollars and pays it by cheque. She said she is not sure how much is in her savings account. A new friend from the community centre asked her to add his name to her bank account, and she said yes. She keeps her bank letters in a drawer and has not opened them since summer.";
+const $ = id => document.getElementById(id);
+
+// Makes an element with plain text inside, so a note can never run code on the page
+function make(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+// "Mary Smith" also hides "Mary" and "Smith" on their own
+function splitNames(text) {
+  const names = text.split(",").map(name => name.trim()).filter(Boolean);
+  const parts = names.flatMap(name => name.split(/\s+/)).filter(part => part.length > 1);
+  return [...new Set([...names, ...parts])];
+}
+
+async function ask(url, options) {
+  let response;
+  try { response = await fetch(url, options); }
+  catch { throw new Error("Can't reach the backend. Check that it is still running in your terminal."); }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(typeof body.detail === "string" ? body.detail
+      : "The report could not be made. The reason is in the backend terminal.");
+  }
+  return response.json();
+}
+
+// Shows the note with every quoted sentence highlighted
+function showNote(note, findings) {
+  const spots = findings.map((finding, i) => ({ i, start: note.indexOf(finding.quote), length: finding.quote.length }))
+    .filter(spot => spot.start >= 0 && spot.length).sort((a, b) => a.start - b.start);
+  const box = $("read-note");
+  box.replaceChildren();
+  let at = 0;
+  for (const spot of spots) {
+    if (spot.start < at) continue;
+    box.append(note.slice(at, spot.start));
+    const mark = make("mark", note.slice(spot.start, spot.start + spot.length));
+    mark.dataset.i = spot.i;
+    box.append(mark);
+    at = spot.start + spot.length;
+  }
+  box.append(note.slice(at));
+}
+
+function pick(i) {
+  document.querySelectorAll(".finding").forEach((b, n) => b.setAttribute("aria-pressed", n === i));
+  document.querySelectorAll("mark").forEach(m => m.classList.toggle("on", Number(m.dataset.i) === i));
+  document.querySelector(`mark[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
+}
+
+function showReport(saved) {
+  const { findings, missing_info = [], guidelines = [] } = saved.report;
+  showNote(saved.note, findings);
+  $("findings").replaceChildren(...findings.map((finding, i) => {
+    const item = make("li"), button = make("button", "", "finding"), line = make("span", "", "quote-line");
+    button.type = "button";
+    button.setAttribute("aria-pressed", "false");
+    line.append(make("span", finding.quote, "quote"));
+    button.append(make("span", finding.point, "point"), line);
+    button.onclick = () => pick(i);
+    item.append(button);
+    return item;
+  }));
+  $("questions").replaceChildren(...missing_info.map(question => make("li", question)));
+  $("guidelines").replaceChildren(...(guidelines.length ? guidelines.map(item => {
+    const row = make("div", "", "guide"), link = make("a", "Page " + item.page);
+    link.href = PDF + "#page=" + Number(item.page);
+    link.target = "_blank";
+    link.rel = "noopener";
+    row.append(link, make("span", item.advice));
+    return row;
+  }) : [make("p", "No guideline fit this note closely enough to include.", "empty")]));
+  $("form").hidden = true;
+  $("reading").hidden = $("result").hidden = false;
+}
+
+async function open(id) {
+  $("error").hidden = true;
+  try { showReport(await ask("/reports/" + id)); window.scrollTo(0, 0); }
+  catch (problem) { showError(problem); }
+}
+
+function showError(problem) { $("error").textContent = problem.message; $("error").hidden = false; }
+
+async function loadPast() {
+  try {
+    const reports = await ask("/reports");
+    $("no-past").hidden = reports.length > 0;
+    $("past").replaceChildren(...reports.map(report => {
+      const item = make("li"), button = make("button"), date = new Date(report.created_at.replace(" ", "T") + "Z");
+      button.append(make("span", "Report " + report.id), make("time", date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })));
+      button.onclick = () => open(report.id);
+      item.append(button);
+      return item;
+    }));
+  } catch (problem) { showError(problem); }
+}
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  $("error").hidden = $("result").hidden = true;
+  $("working").hidden = false;
+  $("write").disabled = true;
+  try {
+    const made = await ask("/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: $("note").value, names: splitNames($("names").value) }),
+    });
+    await open(made.id);
+    await loadPast();
+  } catch (problem) { showError(problem); }
+  $("working").hidden = true;
+  $("write").disabled = false;
+};
+
+$("sample").onclick = () => { $("note").value = SAMPLE; $("names").value = "Rosa Bennett"; };
+$("new").onclick = () => {
+  $("form").reset();
+  $("form").hidden = false;
+  $("reading").hidden = $("result").hidden = true;
+  $("note").focus();
+};
+loadPast();
+</script>
+</body>
+</html>

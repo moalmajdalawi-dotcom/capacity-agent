@@ -67,3 +67,7 @@ def test_reports_are_saved(tmp_path, monkeypatch):
     assert database.get_report(second)["report"] == {"findings": ["x"]}
     assert database.get_report(999) is None
     assert [row["id"] for row in database.list_reports()] == [second, first]
+# Hiding "Ann" should not damage words like "cannot"
+def test_name_inside_word_is_kept():
+    result = hide_personal_info("Ann cannot pay.", ["Ann"])
+    assert result == "[NAME] cannot pay."
