@@ -1,0 +1,27 @@
+{
+  "findings": [
+    {
+      "point": "Recent 3000 dollar transfer to a man met by phone (possible scam or high financial risk; the note does not say how it was sent or why)",
+      "quote": "He said he recently sent 3000 dollars to a man he met on the phone."
+    },
+    {
+      "point": "Inconsistent report of monthly pension income (1900 vs 900 dollars); the note does not say which is correct or whether he noticed the difference",
+      "quote": "He said his pension is 1900 dollars a month. Later he said his pension is 900 dollars a month."
+    },
+    {
+      "point": "Pays his own rent on a set date each month (a routine bill he appears to manage himself)",
+      "quote": "He pays his rent himself on the first of every month."
+    },
+    {
+      "point": "Daughter's opinion about his money management (third-party view, not the client's own understanding and not a determination of capacity)",
+      "quote": "His daughter said he clearly lacks capacity and should not control his money."
+    }
+  ],
+  "missing_info": [
+    "How was the 3000 dollars sent, what was it for, and has the man contacted him again or asked for more money?",
+    "Which pension amount is correct? Ask for a recent statement or deposit record.",
+    "What does the client understand about the phone contact (how they met, what he was told, whether he was asked to keep it secret)?",
+    "What is his total monthly income and main expenses, and how does he keep track of them?",
+    "What is the client's own view of his finances and of his daughter's concern about him managing his money?"
+  ]
+}

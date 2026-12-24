@@ -1,29 +1,23 @@
 import json
+import sys
+
 import anthropic
 
 client = anthropic.Anthropic()  # reads your key from ANTHROPIC_API_KEY
 MODEL = "claude-haiku-5-5"
 
-with open("case_02.txt", encoding="utf-8") as file:
-    note = file.read()
 
-
-# 1. TOOLS: normal Python functions the agent is allowed to use
-def read_case():
-    return note
-
-
-def save_report(findings, missing_info):
+# 1. CHECK: is this report safe to save? Returns an error message, or None if it is fine
+def find_problem(note, findings):
+    if not findings:
+        return "ERROR: findings is empty."
     for finding in findings:
         if not isinstance(finding, dict) or "point" not in finding or "quote" not in finding:
             return "ERROR: findings must be a list of objects, each with a point and a quote."
         if finding["quote"] not in note:
             return "ERROR: this quote is not in the note: " + finding["quote"]
+    return None
 
-    report = {"findings": findings, "missing_info": missing_info}
-    with open("report.json", "w", encoding="utf-8") as file:
-        json.dump(report, file, indent=2)
-    return "Report saved."
 
 # 2. MENU: describes the tools so Claude knows what it can ask for
 tools = [
@@ -65,32 +59,50 @@ Put the finding with the most serious money or safety risk first.
 Report only what the note says. Do not guess the reasons behind it.
 Never say whether the client has or lacks capacity. The assessor decides that."""
 
-# 4. LOOP: Claude asks for a tool, we run it, we send the result back
-messages = [{"role": "user", "content": "Please prepare the report for this case."}]
 
-for step in range(8):
-    response = client.messages.create(
-        model=MODEL, max_tokens=4000, system=RULES, tools=tools, messages=messages
-    )
-    messages.append({"role": "assistant", "content": response.content})
+# 4. AGENT: runs the loop on one case and returns the report (None if it never saved one)
+def run_agent(case_file):
+    with open(case_file, encoding="utf-8") as file:
+        note = file.read()
 
-    if response.stop_reason != "tool_use":
-        break
+    report = None
+    messages = [{"role": "user", "content": "Please prepare the report for this case."}]
 
-    results = []
-    for block in response.content:
-        if block.type == "tool_use":
-            print("Agent uses:", block.name)
-            if block.name == "read_case":
-                output = read_case()
-            else:
-                output = save_report(**block.input)
-            print("   Result:", output[:80])
-            results.append(
-                {"type": "tool_result", "tool_use_id": block.id, "content": output}
-            )
-    messages.append({"role": "user", "content": results})
+    for step in range(8):
+        response = client.messages.create(
+            model=MODEL, max_tokens=4000, system=RULES, tools=tools, messages=messages
+        )
+        messages.append({"role": "assistant", "content": response.content})
 
-for block in response.content:
-    if block.type == "text":
-        print(block.text)
+        if response.stop_reason != "tool_use":
+            break
+
+        results = []
+        for block in response.content:
+            if block.type == "tool_use":
+                if block.name == "read_case":
+                    output = note
+                else:
+                    findings = block.input.get("findings", [])
+                    output = find_problem(note, findings)
+                    if output is None:
+                        report = {
+                            "findings": findings,
+                            "missing_info": block.input.get("missing_info", []),
+                        }
+                        output = "Report saved."
+                print("  ", block.name, "->", output[:70])
+                results.append(
+                    {"type": "tool_result", "tool_use_id": block.id, "content": output}
+                )
+        messages.append({"role": "user", "content": results})
+
+    return report
+
+
+# 5. START: only runs when you type "py agent.py case_01.txt"
+if __name__ == "__main__":
+    report = run_agent(sys.argv[1])
+    with open("report.json", "w", encoding="utf-8") as file:
+        json.dump(report, file, indent=2)
+    print(json.dumps(report, indent=2))
