@@ -6,7 +6,7 @@ def hide_personal_info(text, names=()):
     text = re.sub(r"[A-Z]\d[A-Z] ?\d[A-Z]\d", "[POSTAL]", text)
     text = re.sub(r"\d{4}[-. ]\d{2}[-. ]\d{2}", "[DATE]", text)
     for name in names:
-      text = re.sub(re.escape(name), "[NAME]", text, flags=re.IGNORECASE)
+        text = re.sub(r"\b" + re.escape(name) + r"\b", "[NAME]", text, flags=re.IGNORECASE)
     return text
 
 
